@@ -93,6 +93,20 @@
       ],
       semitones: [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0],
     },
+    grand: {
+      title: "Grand Observatory",
+      bpm: 152,
+      leadIn: 1.0,
+      travelTime: 1.28,
+      pattern: [
+        [0, 2, 4, 5, 3, 1], [1, 3, 5, 4, 2, 0],
+        [0, 3, 5, 2, 4, 1], [2, 5, 4, 3, 1, 0],
+        [0, 2, 3, 5, 4, 3], [1, 4, 5, 3, 2, 4],
+        [0, 3, 2, 5, 4, 1], [2, 4, 3, 5, 4, 2],
+        [0, 1, 2, 3, 4, 5],
+      ],
+      semitones: [0, 2, 0, 3, 0, 2, 0, 0, 0],
+    },
   };
 
   // Game state
@@ -145,6 +159,8 @@
   const LEVEL2_TIME_LIMIT = 60; // seconds
   const LEVEL3_STAR_GOAL = 10;
   const LEVEL3_TIME_LIMIT = 90; // seconds
+  const LEVEL4_STAR_GOAL = 12;
+  const LEVEL4_TIME_LIMIT = 75; // seconds
   let levelTimer = 0;
   let stars = [];
   let lockedStars = 0;
@@ -300,7 +316,7 @@
     goodCount = 0;
     missCount = 0;
     lockedStars = 0;
-    levelTimer = songKey === "morning" ? LEVEL2_TIME_LIMIT : songKey === "master" ? LEVEL3_TIME_LIMIT : 0;
+    levelTimer = songKey === "morning" ? LEVEL2_TIME_LIMIT : songKey === "master" ? LEVEL3_TIME_LIMIT : songKey === "grand" ? LEVEL4_TIME_LIMIT : 0;
     initStars();
     particles = [];
     popups = [];
@@ -350,7 +366,8 @@
     const acc = Math.round(((perfectCount + goodCount * 0.65) / total) * 100);
     const isLevel2 = activeSongKey === "morning";
     const isLevel3 = activeSongKey === "master";
-    const starGoal = isLevel3 ? LEVEL3_STAR_GOAL : isLevel2 ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
+    const isLevel4 = activeSongKey === "grand";
+    const starGoal = isLevel4 ? LEVEL4_STAR_GOAL : isLevel3 ? LEVEL3_STAR_GOAL : isLevel2 ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
     const isWin = victory || lockedStars >= starGoal;
 
     let rank = "Apprentice";
@@ -358,8 +375,10 @@
       ? "Time expired before all star targets were locked."
       : `Keep practicing — align the brass rings and lock ${starGoal} stars.`;
     if (isWin) {
-      rank = acc >= 85 ? "★★★ Master Luthier" : "★★☆ Astrolabe Tuner";
-      sub = isLevel3
+      rank = acc >= 85 ? "★★★ Grand Astronomer" : "★★☆ Astrolabe Tuner";
+      sub = isLevel4
+        ? `Level 4 Complete! Grand Observatory mastered with ${Math.ceil(levelTimer)}s left.`
+        : isLevel3
         ? `Level 3 Complete! Interconnected constellation solved with ${Math.ceil(levelTimer)}s left.`
         : isLevel2
         ? `Level 2 Complete! All ${starGoal} stars locked with ${Math.ceil(levelTimer)}s left.`
@@ -375,7 +394,7 @@
     const badgeEl = document.getElementById("resultBadge");
     if (badgeEl) {
       badgeEl.textContent = isWin
-        ? (isLevel3 ? "LEVEL 3 GRAND VICTORY" : isLevel2 ? "LEVEL 2 VICTORY" : "LEVEL 1 VICTORY")
+        ? (isLevel4 ? "LEVEL 4 GRAND VICTORY" : isLevel3 ? "LEVEL 3 GRAND VICTORY" : isLevel2 ? "LEVEL 2 VICTORY" : "LEVEL 1 VICTORY")
         : (reason === "timeout" ? "TIME UP" : "SESSION COMPLETE");
     }
     document.getElementById("rankTitle").textContent = rank;
@@ -1633,7 +1652,7 @@
       if (barrier.xNorm > 0.92) { barrier.xNorm = 0.92; barrier.dir = -1; }
       if (barrier.xNorm < 0.08) { barrier.xNorm = 0.08; barrier.dir = 1; }
 
-      if (activeSongKey === "morning" || activeSongKey === "master") {
+      if (activeSongKey === "morning" || activeSongKey === "master" || activeSongKey === "grand") {
         levelTimer = Math.max(0, levelTimer - dt);
         if (levelTimer <= 0) {
           finishSong(false, "timeout");
