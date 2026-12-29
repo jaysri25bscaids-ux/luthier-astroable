@@ -52,6 +52,9 @@ class WorkshopBackground {
     ctx.fillStyle = wallGrad;
     ctx.fillRect(0, 0, w, benchY);
 
+    // 1b. Grand Astronomical Observatory Dome & Starfield Arch
+    this.drawObservatoryDome(ctx, w, h, benchY);
+
     // Subtle plaster mottling / stucco texture
     for (let i = 0; i < 160; i++) {
       const x = this.rand(i * 3.1) * w;
@@ -480,6 +483,98 @@ class WorkshopBackground {
       ctx.stroke();
       ctx.restore();
     });
+  }
+
+  drawObservatoryDome(ctx, w, h, benchY) {
+    const cx = w * 0.5;
+    const domeR = Math.min(w * 0.34, benchY * 0.86);
+    const baseY = benchY * 0.72;
+
+    ctx.save();
+    // Recessed arched observatory skylight aperture
+    ctx.beginPath();
+    ctx.arc(cx, baseY, domeR, Math.PI, 0, false);
+    ctx.closePath();
+    ctx.save();
+    ctx.clip();
+
+    // Deep twilight-to-midnight observatory sky gradient
+    const sky = ctx.createRadialGradient(cx, baseY - domeR * 0.35, 10, cx, baseY - domeR * 0.1, domeR);
+    sky.addColorStop(0, "#1c2a46");
+    sky.addColorStop(0.55, "#10182b");
+    sky.addColorStop(1, "#070b15");
+    ctx.fillStyle = sky;
+    ctx.fillRect(cx - domeR, baseY - domeR, domeR * 2, domeR);
+
+    // Subtle Milky Way dust band
+    ctx.save();
+    ctx.translate(cx, baseY - domeR * 0.45);
+    ctx.rotate(-0.35);
+    const mw = ctx.createRadialGradient(0, 0, 12, 0, 0, domeR * 0.75);
+    mw.addColorStop(0, "rgba(182, 200, 238, 0.14)");
+    mw.addColorStop(0.5, "rgba(140, 165, 210, 0.06)");
+    mw.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = mw;
+    ctx.scale(1.4, 0.45);
+    ctx.beginPath();
+    ctx.arc(0, 0, domeR * 0.75, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Crisp background starfield
+    for (let i = 0; i < 95; i++) {
+      const sx = cx + (this.rand(i * 6.3) * 2 - 1) * domeR * 0.94;
+      const sy = baseY - this.rand(i * 9.1) * domeR * 0.94;
+      const sr = 0.6 + this.rand(i * 3.7) * 1.6;
+      const sa = 0.35 + this.rand(i * 2.9) * 0.6;
+      ctx.fillStyle = i % 7 === 0 ? `rgba(255, 230, 172, ${sa})` : `rgba(220, 234, 255, ${sa})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Grand brass meridian arc & telescope silhouette inside dome
+    ctx.strokeStyle = "rgba(220, 178, 98, 0.28)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, baseY, domeR * 0.78, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.stroke();
+
+    // Brass dome structural ribs
+    ctx.strokeStyle = "rgba(196, 152, 82, 0.22)";
+    ctx.lineWidth = 2;
+    [-0.55, -0.25, 0.25, 0.55].forEach((offset) => {
+      ctx.beginPath();
+      ctx.moveTo(cx + offset * domeR * 1.25, baseY);
+      ctx.quadraticCurveTo(cx + offset * domeR * 0.4, baseY - domeR * 0.65, cx, baseY - domeR);
+      ctx.stroke();
+    });
+
+    // Subtle refractor telescope tube silhouette leaning toward sky
+    ctx.save();
+    ctx.translate(cx + domeR * 0.26, baseY - 6);
+    ctx.rotate(-0.62);
+    ctx.fillStyle = "rgba(38, 28, 20, 0.85)";
+    ctx.fillRect(-10, -domeR * 0.58, 20, domeR * 0.62);
+    ctx.strokeStyle = "rgba(232, 188, 102, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-10, -domeR * 0.58, 20, domeR * 0.62);
+    ctx.restore();
+
+    ctx.restore();
+
+    // Heavy stone/brass observatory arch border
+    const archGrad = ctx.createLinearGradient(cx - domeR, baseY - domeR, cx + domeR, baseY);
+    archGrad.addColorStop(0, "#6e4e2d");
+    archGrad.addColorStop(0.5, "#d8b068");
+    archGrad.addColorStop(1, "#4d341c");
+    ctx.strokeStyle = archGrad;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(cx, baseY, domeR, Math.PI, 0, false);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   drawAcousticWallDetails(ctx, w, h, benchY) {
