@@ -1175,14 +1175,17 @@
   }
 
   function updateAltitudeRings(dt) {
+    const t = performance.now() / 1000;
+    const tempInstability = Math.abs(workshopTemp - 21) / 15; // 0 at 21°C, 1 at extremes
     let errSum = 0;
     for (let i = 0; i < altitudeRings.length; i++) {
       const r = altitudeRings[i];
       if (i === activeRingIdx && heldRotate !== 0) {
         r.target += heldRotate * dt * 1.85;
       } else {
-        // Gentle celestial astrolabe drift when not actively aligned
-        r.target += r.autoSpeed * dt * 0.25;
+        // Unstable celestial astrolabe drift amplified by thermal swings
+        const wobble = Math.sin(t * (1.8 + i * 0.7) + i * 2.1) * tempInstability * 0.55;
+        r.target += (r.autoSpeed * 0.35 + wobble) * dt;
       }
 
       // Smooth spring-damper interpolation
@@ -1204,15 +1207,19 @@
   }
 
   function updateTemperature(dt) {
+    const t = performance.now() / 1000;
     if (heldTemp !== 0) {
-      workshopTemp = Math.max(10, Math.min(36, workshopTemp + heldTemp * dt * 11));
+      workshopTemp = Math.max(10, Math.min(36, workshopTemp + heldTemp * dt * 14));
     } else {
-      // Gentle ambient drift back toward ideal 21°C if released
-      workshopTemp += (21 - workshopTemp) * dt * 0.04;
+      // Faster ambient thermal cycling (stronger in Levels 2 & 3)
+      const cycleSpeed = activeSongKey === "master" ? 1.35 : activeSongKey === "morning" ? 0.95 : 0.45;
+      const cycleAmp = activeSongKey === "master" ? 9.5 : activeSongKey === "morning" ? 6.5 : 2.5;
+      const targetTemp = 21 + Math.sin(t * cycleSpeed) * cycleAmp;
+      workshopTemp += (targetTemp - workshopTemp) * Math.min(1, dt * 1.4);
     }
     // Expansion factor: ~0.92 (cold 10°C) to ~1.12 (warm 36°C)
     const targetScale = 1 + (workshopTemp - 21) * 0.008;
-    thermalScale += (targetScale - thermalScale) * Math.min(1, dt * 4.5);
+    thermalScale += (targetScale - thermalScale) * Math.min(1, dt * 5.2);
   }
 
   function drawTemperatureGauge() {
