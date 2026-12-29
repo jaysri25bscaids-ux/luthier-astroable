@@ -1169,6 +1169,11 @@
 
       // Normalize error toward 0° zenith
       const norm = Math.atan2(Math.sin(r.angle), Math.cos(r.angle));
+      // Resonance zone magnetic damping when near harmonic sweet-spot (±16°)
+      if (Math.abs(norm) < 0.28 && heldRotate === 0) {
+        r.vel *= Math.exp(-5.0 * dt);
+        r.target += (-norm) * dt * 0.55;
+      }
       errSum += Math.abs(norm) / Math.PI;
     }
     ringAlignment = Math.max(0, Math.round((1 - errSum / altitudeRings.length) * 100));
@@ -1249,6 +1254,17 @@
     ctx.save();
     ctx.translate(centerX, strikeY);
     ctx.scale(thermalScale, thermalScale);
+
+    // Harmonic resonance zone arc at zenith sweet-spot (±18°)
+    const resR = holeR + altitudeRings[altitudeRings.length - 1].radiusOffset + 6;
+    ctx.save();
+    ctx.strokeStyle = ringAlignment >= 85 ? "rgba(255, 232, 148, 0.55)" : "rgba(242, 194, 98, 0.24)";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(0, 0, resR, -Math.PI / 2 - 0.32, -Math.PI / 2 + 0.32);
+    ctx.stroke();
+    ctx.restore();
 
     // Fixed zenith alignment pointer at 12 o'clock
     const outerR = holeR + altitudeRings[altitudeRings.length - 1].radiusOffset + 10;
