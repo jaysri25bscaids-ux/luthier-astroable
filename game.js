@@ -160,6 +160,14 @@
   let dissonantTimers = [0, 0, 0, 0, 0, 0];
   let nextDissonantSpawn = 4.5;
 
+  // Moving brass string barrier / collision obstacle
+  let barrier = {
+    xNorm: 0.5, // 0..1 across fretboard width
+    width: 64,
+    dir: 1,
+    speed: 0.34,
+  };
+
   function spawnStarTarget() {
     stars.push({
       nx: 0.24 + Math.random() * 0.52, // normalized X across upper workshop sky
@@ -425,6 +433,19 @@
     }
 
     if (mode !== "playing") return;
+
+    // Moving brass barrier collision check
+    const barrierCenterX = layout.centerX + (barrier.xNorm - 0.5) * layout.neckWidthBottom * 0.78;
+    if (Math.abs(x - barrierCenterX) < barrier.width * 0.55) {
+      audio.playMissThud();
+      combo = 0;
+      missCount += 1;
+      score = Math.max(0, score - 100);
+      spawnParticles(x, y, "#e8a848", 12);
+      spawnPopup(x, y - 36, "BARRIER! -100", "#f5be62");
+      updateHud();
+      return;
+    }
 
     // Dissonant string-tension obstacle penalty
     if (dissonantTimers[stringIndex] > 0) {
@@ -1511,6 +1532,39 @@
     ctx.restore();
   }
 
+  function drawMovingBarrier() {
+    if (mode !== "playing") return;
+    const { centerX, strikeY, neckWidthBottom } = layout;
+    const bx = centerX + (barrier.xNorm - 0.5) * neckWidthBottom * 0.78;
+    const by = strikeY - 26;
+    const bw = barrier.width;
+    const bh = 16;
+
+    ctx.save();
+    const bg = ctx.createLinearGradient(bx - bw * 0.5, by, bx + bw * 0.5, by + bh);
+    bg.addColorStop(0, "#7c4a1d");
+    bg.addColorStop(0.5, "#e6b45c");
+    bg.addColorStop(1, "#5c3012");
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = "#ffe5a3";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(bx - bw * 0.5, by, bw, bh, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Diagonal hazard chevrons
+    ctx.strokeStyle = "rgba(40, 18, 6, 0.55)";
+    ctx.lineWidth = 2;
+    for (let cx = -bw * 0.35; cx <= bw * 0.35; cx += 12) {
+      ctx.beginPath();
+      ctx.moveTo(bx + cx - 3, by + bh - 2);
+      ctx.lineTo(bx + cx + 3, by + 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // Main animation loop
   let lastFrame = performance.now() / 1000;
   function frame() {
@@ -1529,6 +1583,12 @@
       }
     }
     if (mode === "playing") {
+      // Slide brass barrier back and forth across fretboard
+      const bSpeed = activeSongKey === "master" ? 0.52 : activeSongKey === "morning" ? 0.42 : 0.28;
+      barrier.xNorm += barrier.dir * bSpeed * dt;
+      if (barrier.xNorm > 0.92) { barrier.xNorm = 0.92; barrier.dir = -1; }
+      if (barrier.xNorm < 0.08) { barrier.xNorm = 0.08; barrier.dir = 1; }
+
       if (activeSongKey === "morning" || activeSongKey === "master") {
         levelTimer = Math.max(0, levelTimer - dt);
         if (levelTimer <= 0) {
@@ -1573,6 +1633,7 @@
 
     // 3. Render close-up acoustic guitar & strings
     drawGuitarInstrument(now);
+    drawMovingBarrier();
 
     // 4. Render realistic brushed-brass astrolabe soundbars & rotating altitude rings
     drawBrassAstrolabeSoundbars();
