@@ -1336,6 +1336,12 @@
     stars.splice(idx, 1);
     spawnStarTarget();
 
+    // Multi-node repositioning challenge: gently shift remaining star nodes
+    for (const st of stars) {
+      st.nx = Math.max(0.20, Math.min(0.80, st.nx + (Math.random() - 0.5) * 0.14));
+      st.ny = Math.max(0.12, Math.min(0.36, st.ny + (Math.random() - 0.5) * 0.08));
+    }
+
     // Completing the Level 1 star goal triggers the Victory screen
     if (mode === "playing" && activeSongKey === "waltz" && lockedStars >= LEVEL_STAR_GOAL) {
       setTimeout(() => {
@@ -1352,16 +1358,21 @@
     const p2x = Math.min(width - 76, width * 0.87);
     const py = layout.benchY - 82;
 
-    // Draw subtle dashed brass triangulation rays to the primary target star
+    // Draw multi-node triangulation mesh connecting all active star targets
     const primary = stars[0];
     const tx = primary.nx * width;
     const ty = primary.ny * height;
-
     ctx.save();
     ctx.setLineDash([6, 6]);
     ctx.lineWidth = 1.25;
-    ctx.strokeStyle = "rgba(247, 208, 122, 0.32)";
+    ctx.strokeStyle = "rgba(247, 208, 122, 0.30)";
     ctx.beginPath();
+    for (let i = 0; i < stars.length; i++) {
+      const a = stars[i];
+      const b = stars[(i + 1) % stars.length];
+      ctx.moveTo(a.nx * width, a.ny * height);
+      ctx.lineTo(b.nx * width, b.ny * height);
+    }
     ctx.moveTo(p1x, py);
     ctx.lineTo(tx, ty);
     ctx.moveTo(p2x, py);
