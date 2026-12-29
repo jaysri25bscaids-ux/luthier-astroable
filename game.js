@@ -146,6 +146,11 @@
   let triangulateFlash = 0;
   let lastLockedStar = null;
 
+  // Temperature expansion & contraction system (ideal: 21°C)
+  let workshopTemp = 21.0; // °C (range 10°C - 36°C)
+  let heldTemp = 0; // -1 cooler ([ / -), +1 warmer (] / +)
+  let thermalScale = 1.0; // smooth expansion/contraction factor around 1.0
+
   function spawnStarTarget() {
     stars.push({
       nx: 0.24 + Math.random() * 0.52, // normalized X across upper workshop sky
@@ -463,6 +468,14 @@
       heldRotate = 1;
       return;
     }
+    if (k === "[" || k === "-") {
+      heldTemp = -1;
+      return;
+    }
+    if (k === "]" || k === "=" || k === "+") {
+      heldTemp = 1;
+      return;
+    }
     if (e.key === "Tab") {
       e.preventDefault();
       activeRingIdx = (activeRingIdx + 1) % altitudeRings.length;
@@ -491,6 +504,8 @@
     const k = e.key.toLowerCase();
     if ((k === "q" || e.key === "ArrowLeft") && heldRotate === -1) heldRotate = 0;
     if ((k === "e" || e.key === "ArrowRight") && heldRotate === 1) heldRotate = 0;
+    if ((k === "[" || k === "-") && heldTemp === -1) heldTemp = 0;
+    if ((k === "]" || k === "=" || k === "+") && heldTemp === 1) heldTemp = 0;
   });
 
   canvas.addEventListener("pointerdown", (e) => {
@@ -1117,12 +1132,81 @@
     ringAlignment = Math.max(0, Math.round((1 - errSum / altitudeRings.length) * 100));
   }
 
+  function updateTemperature(dt) {
+    if (heldTemp !== 0) {
+      workshopTemp = Math.max(10, Math.min(36, workshopTemp + heldTemp * dt * 11));
+    } else {
+      // Gentle ambient drift back toward ideal 21°C if released
+      workshopTemp += (21 - workshopTemp) * dt * 0.04;
+    }
+    // Expansion factor: ~0.92 (cold 10°C) to ~1.12 (warm 36°C)
+    const targetScale = 1 + (workshopTemp - 21) * 0.008;
+    thermalScale += (targetScale - thermalScale) * Math.min(1, dt * 4.5);
+  }
+
+  function drawTemperatureGauge() {
+    const gw = 166;
+    const gh = 48;
+    const gx = width - gw - 18;
+    const gy = height - gh - 18;
+    const pct = (workshopTemp - 10) / 26;
+    const expPct = (thermalScale - 1) * 100;
+    const isWarm = workshopTemp > 23;
+    const isCold = workshopTemp < 19;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(22, 13, 7, 0.84)";
+    ctx.strokeStyle = isWarm
+      ? "rgba(242, 138, 76, 0.72)"
+      : isCold
+      ? "rgba(130, 192, 232, 0.72)"
+      : "rgba(218, 171, 102, 0.48)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(gx, gy, gw, gh, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "bold 10px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillStyle = isWarm ? "#ffb27a" : isCold ? "#9cd4f5" : "#f3d9a8";
+    const stateLabel = isWarm ? "EXPAND" : isCold ? "CONTRACT" : "NOMINAL";
+    ctx.fillText(`${workshopTemp.toFixed(1)}°C · ${stateLabel}`, gx + 10, gy + 16);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#c9b088";
+    ctx.fillText(`${expPct >= 0 ? "+" : ""}${expPct.toFixed(1)}%`, gx + gw - 10, gy + 16);
+
+    // Thermal bar track
+    ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+    ctx.beginPath();
+    ctx.roundRect(gx + 10, gy + 24, gw - 20, 7, 4);
+    ctx.fill();
+
+    // Active thermal gradient fill
+    const barGrad = ctx.createLinearGradient(gx + 10, 0, gx + gw - 10, 0);
+    barGrad.addColorStop(0, "#6fb5e8");
+    barGrad.addColorStop(0.5, "#e9be69");
+    barGrad.addColorStop(1, "#e87846");
+    ctx.fillStyle = barGrad;
+    ctx.beginPath();
+    ctx.roundRect(gx + 10, gy + 24, Math.max(8, (gw - 20) * pct), 7, 4);
+    ctx.fill();
+
+    ctx.textAlign = "center";
+    ctx.font = "9px system-ui, sans-serif";
+    ctx.fillStyle = "rgba(220, 194, 152, 0.72)";
+    ctx.fillText("KEYS: [ / ]  or  - / +", gx + gw * 0.5, gy + 42);
+    ctx.restore();
+  }
+
   function drawAltitudeRings() {
     const { centerX, strikeY } = layout;
     const holeR = Math.min(68, width * 0.068);
 
     ctx.save();
     ctx.translate(centerX, strikeY);
+    ctx.scale(thermalScale, thermalScale);
 
     // Fixed zenith alignment pointer at 12 o'clock
     const outerR = holeR + altitudeRings[altitudeRings.length - 1].radiusOffset + 10;
@@ -1339,6 +1423,7 @@
     triangulateFlash = Math.max(0, triangulateFlash - dt * 1.4);
     updateSoundbars(dt);
     updateAltitudeRings(dt);
+    updateTemperature(dt);
 
     // 1. Render realistic acoustic workshop background
     workshop.render(ctx, width, height, now);
@@ -1381,8 +1466,9 @@
       }
     }
 
-    // 4. Particles & floating feedback
+    // 4. Particles, floating feedback & brass thermometer gauge
     drawEffects(dt);
+    drawTemperatureGauge();
 
     requestAnimationFrame(frame);
   }
