@@ -139,6 +139,27 @@
   let heldRotate = 0; // -1 left (Q/ArrowLeft), +1 right (E/ArrowRight)
   let ringAlignment = 0;
 
+  // Star targets & basic triangulation mechanics
+  let stars = [];
+  let lockedStars = 0;
+  let triangulateFlash = 0;
+  let lastLockedStar = null;
+
+  function spawnStarTarget() {
+    stars.push({
+      nx: 0.24 + Math.random() * 0.52, // normalized X across upper workshop sky
+      ny: 0.14 + Math.random() * 0.24, // normalized Y in upper workshop dome
+      r: 7 + Math.random() * 3,
+      phase: Math.random() * Math.PI * 2,
+      name: ["VEGA", "ALTAIR", "DENEB", "POLARIS", "RIGEL", "CAPELLA"][Math.floor(Math.random() * 6)],
+    });
+  }
+
+  function initStars() {
+    stars = [];
+    for (let i = 0; i < 3; i++) spawnStarTarget();
+  }
+
   // Layout cache
   let layout = {};
 
@@ -446,6 +467,11 @@
       altitudeRings.forEach((r) => { r.target = 0; });
       return;
     }
+    if (k === "t" && mode !== "title") {
+      e.preventDefault();
+      attemptTriangulation();
+      return;
+    }
     if (e.repeat) return;
     const sIdx = KEY_TO_STRING[k];
     if (sIdx !== undefined) {
@@ -463,6 +489,22 @@
   canvas.addEventListener("pointerdown", (e) => {
     isPointerDown = true;
     audio.ensureContext();
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+
+    // Click directly on a star target to triangulate & lock it
+    if (mode !== "title") {
+      for (let i = 0; i < stars.length; i++) {
+        const sx = stars[i].nx * width;
+        const sy = stars[i].ny * height;
+        if (Math.hypot(px - sx, py - sy) < 28) {
+          attemptTriangulation(i);
+          return;
+        }
+      }
+    }
+
     const sIdx = findClosestString(e.clientX, e.clientY);
     if (sIdx !== -1) {
       lastHoveredString = sIdx;
@@ -1149,6 +1191,122 @@
     ctx.restore();
   }
 
+  function attemptTriangulation(targetIndex = 0) {
+    if (stars.length === 0) initStars();
+    const idx = Math.max(0, Math.min(stars.length - 1, targetIndex));
+    const star = stars[idx];
+    const sx = star.nx * width;
+    const sy = star.ny * height;
+
+    lastLockedStar = { x: sx, y: sy, name: star.name };
+    triangulateFlash = 1.0;
+    lockedStars += 1;
+
+    // Higher bonus when the rotating altitude rings are well aligned
+    const bonus = ringAlignment >= 85 ? 500 : 250;
+    if (mode === "playing") {
+      score += bonus;
+      updateHud();
+    }
+
+    audio.pluck(5, 0.82, 12);
+    spawnParticles(sx, sy, "#fff0a8", 16);
+    spawnPopup(sx, sy - 18, `LOCKED ${star.name} +${bonus}`, "#ffe89e");
+
+    stars.splice(idx, 1);
+    spawnStarTarget();
+  }
+
+  function drawStarTargetsAndTriangulation(timeSec) {
+    if (stars.length === 0) initStars();
+
+    // Base stations for triangulation: P1 (left) and P2 (right)
+    const p1x = Math.max(76, width * 0.13);
+    const p2x = Math.min(width - 76, width * 0.87);
+    const py = layout.benchY - 82;
+
+    // Draw subtle dashed brass triangulation rays to the primary target star
+    const primary = stars[0];
+    const tx = primary.nx * width;
+    const ty = primary.ny * height;
+
+    ctx.save();
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = "rgba(247, 208, 122, 0.32)";
+    ctx.beginPath();
+    ctx.moveTo(p1x, py);
+    ctx.lineTo(tx, ty);
+    ctx.moveTo(p2x, py);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Active triangulation lock triangle flash
+    if (triangulateFlash > 0.04 && lastLockedStar) {
+      ctx.fillStyle = `rgba(255, 224, 138, ${(triangulateFlash * 0.16).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(255, 232, 156, ${(triangulateFlash * 0.85).toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p1x, py);
+      ctx.lineTo(p2x, py);
+      ctx.lineTo(lastLockedStar.x, lastLockedStar.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Draw each glowing celestial star target
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      const sx = s.nx * width;
+      const sy = s.ny * height;
+      const pulse = 0.82 + Math.sin(timeSec * 3.2 + s.phase) * 0.18;
+      const isPrimary = i === 0;
+
+      // Halo glow
+      const glow = ctx.createRadialGradient(sx, sy, 1, sx, sy, s.r * 3.2);
+      glow.addColorStop(0, "rgba(255, 244, 198, 0.9)");
+      glow.addColorStop(0.5, isPrimary ? "rgba(245, 190, 82, 0.42)" : "rgba(218, 174, 96, 0.22)");
+      glow.addColorStop(1, "rgba(218, 174, 96, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(sx, sy, s.r * 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Target reticle ring on primary star
+      if (isPrimary) {
+        ctx.strokeStyle = "rgba(255, 224, 140, 0.72)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.r + 8 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 4-point brass star core
+      ctx.fillStyle = "#fff6d6";
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - s.r * pulse);
+      ctx.lineTo(sx + s.r * 0.35, sy - s.r * 0.35);
+      ctx.lineTo(sx + s.r * pulse, sy);
+      ctx.lineTo(sx + s.r * 0.35, sy + s.r * 0.35);
+      ctx.lineTo(sx, sy + s.r * pulse);
+      ctx.lineTo(sx - s.r * 0.35, sy + s.r * 0.35);
+      ctx.lineTo(sx - s.r * pulse, sy);
+      ctx.lineTo(sx - s.r * 0.35, sy - s.r * 0.35);
+      ctx.closePath();
+      ctx.fill();
+
+      // Label
+      ctx.font = "bold 9px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = isPrimary ? "#ffe59e" : "rgba(235, 206, 152, 0.78)";
+      ctx.fillText(isPrimary ? `${s.name} [T]` : s.name, sx, sy + s.r + 16);
+    }
+
+    ctx.restore();
+  }
+
   // Main animation loop
   let lastFrame = performance.now() / 1000;
   function frame() {
@@ -1163,13 +1321,17 @@
     }
     playerPulse[0] = Math.max(0, playerPulse[0] - dt * 3.0);
     playerPulse[1] = Math.max(0, playerPulse[1] - dt * 3.0);
+    triangulateFlash = Math.max(0, triangulateFlash - dt * 1.4);
     updateSoundbars(dt);
     updateAltitudeRings(dt);
 
     // 1. Render realistic acoustic workshop background
     workshop.render(ctx, width, height, now);
 
-    // 2. Render Luthier (P1) & Apprentice (P2) players at the bench
+    // 2. Render celestial star targets & triangulation rays
+    drawStarTargetsAndTriangulation(now);
+
+    // 3. Render Luthier (P1) & Apprentice (P2) players at the bench
     drawPlayers(now);
 
     // 3. Render close-up acoustic guitar & strings
