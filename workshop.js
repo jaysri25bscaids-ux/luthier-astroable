@@ -114,7 +114,10 @@ class WorkshopBackground {
     // 7. Heavy foreground maple/walnut workbench
     this.drawWorkbench(ctx, w, h, benchY);
 
-    // 8. Soft cinematic workshop vignette
+    // 8. Dedicated Brass Astrolabe Stations (left & right pedestals)
+    this.drawAstrolabeStations(ctx, w, h, benchY);
+
+    // 9. Soft cinematic workshop vignette
     const vig = ctx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
     vig.addColorStop(0, "rgba(0, 0, 0, 0)");
     vig.addColorStop(1, "rgba(8, 4, 2, 0.58)");
@@ -474,6 +477,104 @@ class WorkshopBackground {
       ctx.stroke();
       ctx.restore();
     });
+  }
+
+  drawAstrolabeStations(ctx, w, h, benchY) {
+    if (w < 680) return;
+
+    // Subtle pinned celestial star-chart blueprint on upper-left wall
+    const chartX = w * 0.16;
+    const chartY = benchY * 0.28;
+    const chartW = Math.min(118, w * 0.095);
+    const chartH = Math.min(82, benchY * 0.22);
+    ctx.save();
+    ctx.fillStyle = "rgba(24, 44, 62, 0.72)";
+    ctx.strokeStyle = "#d9b06a";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(chartX, chartY, chartW, chartH);
+    ctx.strokeRect(chartX, chartY, chartW, chartH);
+    ctx.strokeStyle = "rgba(235, 212, 162, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(chartX + chartW * 0.5, chartY + chartH * 0.5, Math.min(chartW, chartH) * 0.34, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Helper: draw a brass astrolabe station on a walnut pedestal
+    const stations = [
+      { x: Math.max(76, w * 0.11), type: "armillary", label: "STATION I" },
+      { x: Math.min(w - 76, w * 0.89), type: "compass", label: "STATION II" },
+    ];
+
+    for (const st of stations) {
+      const sy = benchY + 12;
+      ctx.save();
+
+      // Warm amber station lamp pool on workbench
+      const pool = ctx.createRadialGradient(st.x, sy - 24, 4, st.x, sy, 86);
+      pool.addColorStop(0, "rgba(255, 214, 130, 0.26)");
+      pool.addColorStop(1, "rgba(255, 190, 90, 0)");
+      ctx.fillStyle = pool;
+      ctx.beginPath();
+      ctx.arc(st.x, sy - 8, 86, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Walnut pedestal base
+      const baseGrad = ctx.createLinearGradient(st.x - 32, sy, st.x + 32, sy + 18);
+      baseGrad.addColorStop(0, "#4d2d18");
+      baseGrad.addColorStop(0.5, "#6b4123");
+      baseGrad.addColorStop(1, "#2a160b");
+      ctx.fillStyle = baseGrad;
+      ctx.beginPath();
+      ctx.roundRect(st.x - 32, sy - 4, 64, 16, 4);
+      ctx.fill();
+
+      // Brass column stem
+      ctx.fillStyle = "#c99748";
+      ctx.fillRect(st.x - 4, sy - 34, 8, 30);
+
+      if (st.type === "armillary") {
+        // Miniature brass armillary sphere
+        ctx.strokeStyle = "#f0c66f";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(st.x, sy - 54, 22, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(st.x, sy - 54, 22, 9, 0.45, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(st.x, sy - 54, 9, 22, -0.3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "#fff1c4";
+        ctx.beginPath();
+        ctx.arc(st.x, sy - 54, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Brass celestial compass & sighting alidade
+        ctx.strokeStyle = "#e8bc66";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(st.x, sy - 52, 21, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "#1b140d";
+        ctx.beginPath();
+        ctx.arc(st.x, sy - 52, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#f4ce7c";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(st.x - 16, sy - 58);
+        ctx.lineTo(st.x + 16, sy - 46);
+        ctx.stroke();
+        ctx.fillStyle = "#fff1c4";
+        ctx.beginPath();
+        ctx.arc(st.x, sy - 52, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
   }
 
   render(ctx, w, h, timeSec) {
