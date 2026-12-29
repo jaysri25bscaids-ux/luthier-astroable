@@ -203,7 +203,8 @@
 
   function initStars() {
     stars = [];
-    for (let i = 0; i < 3; i++) spawnStarTarget();
+    const count = activeSongKey === "grand" ? 5 : activeSongKey === "master" ? 4 : 3;
+    for (let i = 0; i < count; i++) spawnStarTarget();
   }
 
   // Layout cache
@@ -1511,6 +1512,12 @@
     const primary = stars[0];
     const tx = primary.nx * width;
     const ty = primary.ny * height;
+    let cxSum = 0;
+    let cySum = 0;
+    for (const s of stars) { cxSum += s.nx * width; cySum += s.ny * height; }
+    const meshCx = cxSum / stars.length;
+    const meshCy = cySum / stars.length;
+
     ctx.save();
     ctx.setLineDash([6, 6]);
     ctx.lineWidth = 1.25;
@@ -1521,6 +1528,9 @@
       const b = stars[(i + 1) % stars.length];
       ctx.moveTo(a.nx * width, a.ny * height);
       ctx.lineTo(b.nx * width, b.ny * height);
+      // Radial spoke from constellation centroid
+      ctx.moveTo(meshCx, meshCy);
+      ctx.lineTo(a.nx * width, a.ny * height);
     }
     ctx.moveTo(p1x, py);
     ctx.lineTo(tx, ty);
@@ -1528,6 +1538,12 @@
     ctx.lineTo(tx, ty);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    // Glowing brass centroid node
+    ctx.fillStyle = "rgba(255, 224, 140, 0.72)";
+    ctx.beginPath();
+    ctx.arc(meshCx, meshCy, 3.6, 0, Math.PI * 2);
+    ctx.fill();
 
     // Active triangulation lock triangle flash
     if (triangulateFlash > 0.04 && lastLockedStar) {
