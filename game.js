@@ -161,11 +161,18 @@
   function spawnStarTarget() {
     stars.push({
       nx: 0.24 + Math.random() * 0.52, // normalized X across upper workshop sky
-      ny: 0.14 + Math.random() * 0.24, // normalized Y in upper workshop dome
+      ny: 0.14 + Math.random() * 0.22, // normalized Y in upper workshop dome
+      vx: (Math.random() > 0.5 ? 1 : -1) * (0.012 + Math.random() * 0.016),
+      vy: (Math.random() > 0.5 ? 1 : -1) * (0.005 + Math.random() * 0.009),
       r: 7 + Math.random() * 3,
       phase: Math.random() * Math.PI * 2,
       name: ["VEGA", "ALTAIR", "DENEB", "POLARIS", "RIGEL", "CAPELLA"][Math.floor(Math.random() * 6)],
     });
+  }
+
+  function getBearingLabel(deg) {
+    const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    return dirs[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
   }
 
   function initStars() {
@@ -1468,11 +1475,13 @@
       ctx.closePath();
       ctx.fill();
 
-      // Label
+      // Label with live changing bearing direction
+      const angleDeg = ((Math.atan2(sx - layout.centerX, layout.strikeY - sy) * 180 / Math.PI) + 360) % 360;
+      const bearing = `${Math.round(angleDeg)}° ${getBearingLabel(angleDeg)}`;
       ctx.font = "bold 9px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = isPrimary ? "#ffe59e" : "rgba(235, 206, 152, 0.78)";
-      ctx.fillText(isPrimary ? `${s.name} [T]` : s.name, sx, sy + s.r + 16);
+      ctx.fillText(isPrimary ? `${s.name} · ${bearing} [T]` : `${s.name} · ${bearing}`, sx, sy + s.r + 16);
     }
 
     ctx.restore();
@@ -1516,6 +1525,14 @@
     updateSoundbars(dt);
     updateAltitudeRings(dt);
     updateTemperature(dt);
+
+    // Move celestial star targets smoothly across the workshop dome
+    for (const s of stars) {
+      s.nx += (s.vx || 0.012) * dt;
+      s.ny += (s.vy || 0.006) * dt;
+      if (s.nx < 0.18 || s.nx > 0.82) s.vx = -(s.vx || 0.012);
+      if (s.ny < 0.11 || s.ny > 0.36) s.vy = -(s.vy || 0.006);
+    }
 
     // 1. Render realistic acoustic workshop background
     workshop.render(ctx, width, height, now);
