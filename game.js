@@ -129,6 +129,16 @@
   let soundbarLevels = new Float32Array(BAR_COUNT);
   let soundbarPeaks = new Float32Array(BAR_COUNT);
 
+  // Rotating astrolabe altitude rings with smooth alignment controls
+  const altitudeRings = [
+    { name: "ALTITUDE", angle: 0.42, target: 0.42, vel: 0, autoSpeed: 0.08, radiusOffset: 42, width: 6 },
+    { name: "AZIMUTH", angle: -0.68, target: -0.68, vel: 0, autoSpeed: -0.11, radiusOffset: 56, width: 4.5 },
+    { name: "HORIZON", angle: 1.05, target: 1.05, vel: 0, autoSpeed: 0.05, radiusOffset: 69, width: 3.5 },
+  ];
+  let activeRingIdx = 0;
+  let heldRotate = 0; // -1 left (Q/ArrowLeft), +1 right (E/ArrowRight)
+  let ringAlignment = 0;
+
   // Layout cache
   let layout = {};
 
@@ -416,12 +426,38 @@
 
   // Input listeners
   window.addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    if (k === "q" || e.key === "ArrowLeft") {
+      heldRotate = -1;
+      return;
+    }
+    if (k === "e" || e.key === "ArrowRight") {
+      heldRotate = 1;
+      return;
+    }
+    if (e.key === "Tab") {
+      e.preventDefault();
+      activeRingIdx = (activeRingIdx + 1) % altitudeRings.length;
+      return;
+    }
+    if (e.code === "Space" && mode !== "title") {
+      e.preventDefault();
+      // Smoothly snap all altitude rings toward 0° zenith alignment
+      altitudeRings.forEach((r) => { r.target = 0; });
+      return;
+    }
     if (e.repeat) return;
-    const sIdx = KEY_TO_STRING[e.key.toLowerCase()];
+    const sIdx = KEY_TO_STRING[k];
     if (sIdx !== undefined) {
       e.preventDefault();
       triggerString(sIdx);
     }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    const k = e.key.toLowerCase();
+    if ((k === "q" || e.key === "ArrowLeft") && heldRotate === -1) heldRotate = 0;
+    if ((k === "e" || e.key === "ArrowRight") && heldRotate === 1) heldRotate = 0;
   });
 
   canvas.addEventListener("pointerdown", (e) => {
@@ -1008,6 +1044,111 @@
     }
   }
 
+  function updateAltitudeRings(dt) {
+    let errSum = 0;
+    for (let i = 0; i < altitudeRings.length; i++) {
+      const r = altitudeRings[i];
+      if (i === activeRingIdx && heldRotate !== 0) {
+        r.target += heldRotate * dt * 1.85;
+      } else {
+        // Gentle celestial astrolabe drift when not actively aligned
+        r.target += r.autoSpeed * dt * 0.25;
+      }
+
+      // Smooth spring-damper interpolation
+      const diff = r.target - r.angle;
+      r.vel += diff * 12.0 * dt;
+      r.vel *= Math.exp(-6.5 * dt);
+      r.angle += r.vel * dt;
+
+      // Normalize error toward 0° zenith
+      const norm = Math.atan2(Math.sin(r.angle), Math.cos(r.angle));
+      errSum += Math.abs(norm) / Math.PI;
+    }
+    ringAlignment = Math.max(0, Math.round((1 - errSum / altitudeRings.length) * 100));
+  }
+
+  function drawAltitudeRings() {
+    const { centerX, strikeY } = layout;
+    const holeR = Math.min(68, width * 0.068);
+
+    ctx.save();
+    ctx.translate(centerX, strikeY);
+
+    // Fixed zenith alignment pointer at 12 o'clock
+    const outerR = holeR + altitudeRings[altitudeRings.length - 1].radiusOffset + 10;
+    ctx.fillStyle = ringAlignment >= 92 ? "#fff0b3" : "#e6b85c";
+    ctx.beginPath();
+    ctx.moveTo(0, -outerR - 6);
+    ctx.lineTo(-6, -outerR - 17);
+    ctx.lineTo(6, -outerR - 17);
+    ctx.closePath();
+    ctx.fill();
+
+    // Draw each concentric rotating brass altitude ring
+    altitudeRings.forEach((r, idx) => {
+      const rad = holeR + r.radiusOffset;
+      const isSelected = idx === activeRingIdx;
+
+      ctx.save();
+      ctx.rotate(r.angle);
+
+      // Ring brass body
+      ctx.strokeStyle = isSelected
+        ? "rgba(255, 224, 148, 0.92)"
+        : "rgba(198, 148, 68, 0.58)";
+      ctx.lineWidth = r.width;
+      ctx.setLineDash(idx === 1 ? [14, 7] : idx === 2 ? [6, 6] : []);
+      ctx.beginPath();
+      ctx.arc(0, 0, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Engraved degree ticks on the rotating ring
+      const tickCount = idx === 0 ? 24 : 16;
+      ctx.strokeStyle = isSelected ? "rgba(255, 240, 196, 0.72)" : "rgba(232, 192, 118, 0.36)";
+      ctx.lineWidth = 1.2;
+      for (let t = 0; t < tickCount; t++) {
+        const a = (t / tickCount) * Math.PI * 2;
+        const inner = rad - (t % 4 === 0 ? 6 : 3);
+        const outer = rad + 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+        ctx.lineTo(Math.cos(a) * outer, Math.sin(a) * outer);
+        ctx.stroke();
+      }
+
+      // Bright alignment notch marker at ring's 0° point (-PI/2)
+      ctx.fillStyle = ringAlignment >= 92 ? "#fff4c7" : "#f2be5c";
+      ctx.beginPath();
+      ctx.arc(0, -rad, isSelected ? 4.5 : 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    });
+
+    ctx.restore();
+
+    // Compact brass alignment indicator pill above rosette
+    const pillY = Math.max(76, strikeY - outerR - 42);
+    ctx.save();
+    ctx.fillStyle = "rgba(22, 13, 7, 0.78)";
+    ctx.strokeStyle = ringAlignment >= 92 ? "#ffe08c" : "rgba(218, 171, 102, 0.42)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(centerX - 118, pillY - 12, 236, 24, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "bold 10px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = ringAlignment >= 92 ? "#ffe69e" : "#e8caa0";
+    const activeName = altitudeRings[activeRingIdx].name;
+    ctx.fillText(`${activeName} · ${ringAlignment}% ALIGN  |  Q/E · TAB · SPACE`, centerX, pillY);
+    ctx.restore();
+  }
+
   // Main animation loop
   let lastFrame = performance.now() / 1000;
   function frame() {
@@ -1023,6 +1164,7 @@
     playerPulse[0] = Math.max(0, playerPulse[0] - dt * 3.0);
     playerPulse[1] = Math.max(0, playerPulse[1] - dt * 3.0);
     updateSoundbars(dt);
+    updateAltitudeRings(dt);
 
     // 1. Render realistic acoustic workshop background
     workshop.render(ctx, width, height, now);
@@ -1033,8 +1175,9 @@
     // 3. Render close-up acoustic guitar & strings
     drawGuitarInstrument(now);
 
-    // 4. Render realistic brushed-brass astrolabe soundbars
+    // 4. Render realistic brushed-brass astrolabe soundbars & rotating altitude rings
     drawBrassAstrolabeSoundbars();
+    drawAltitudeRings();
 
     // 3. Active rhythm game logic & notes
     if (mode === "playing") {
