@@ -107,6 +107,19 @@
       ],
       semitones: [0, 2, 0, 3, 0, 2, 0, 0, 0],
     },
+    ultimate: {
+      title: "Ultimate Precision",
+      bpm: 162,
+      leadIn: 0.9,
+      travelTime: 1.15,
+      pattern: [
+        [0, 3, 5, 2, 4, 1], [1, 4, 2, 5, 3, 0],
+        [0, 2, 4, 5, 3, 1], [2, 5, 1, 4, 0, 3],
+        [0, 3, 2, 5, 4, 1], [1, 5, 4, 2, 3, 0],
+        [0, 1, 2, 3, 4, 5],
+      ],
+      semitones: [0, 2, 3, 0, 2, 0, 0],
+    },
   };
 
   // Game state
@@ -161,6 +174,7 @@
   const LEVEL3_TIME_LIMIT = 90; // seconds
   const LEVEL4_STAR_GOAL = 12;
   const LEVEL4_TIME_LIMIT = 75; // seconds
+  const ULTIMATE_TIME_LIMIT = 45; // seconds
   let levelTimer = 0;
   let stars = [];
   let lockedStars = 0;
@@ -317,7 +331,7 @@
     goodCount = 0;
     missCount = 0;
     lockedStars = 0;
-    levelTimer = songKey === "morning" ? LEVEL2_TIME_LIMIT : songKey === "master" ? LEVEL3_TIME_LIMIT : songKey === "grand" ? LEVEL4_TIME_LIMIT : 0;
+    levelTimer = songKey === "morning" ? LEVEL2_TIME_LIMIT : songKey === "master" ? LEVEL3_TIME_LIMIT : songKey === "grand" ? LEVEL4_TIME_LIMIT : songKey === "ultimate" ? ULTIMATE_TIME_LIMIT : 0;
     initStars();
     particles = [];
     popups = [];
@@ -368,7 +382,8 @@
     const isLevel2 = activeSongKey === "morning";
     const isLevel3 = activeSongKey === "master";
     const isLevel4 = activeSongKey === "grand";
-    const starGoal = isLevel4 ? LEVEL4_STAR_GOAL : isLevel3 ? LEVEL3_STAR_GOAL : isLevel2 ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
+    const isUltimate = activeSongKey === "ultimate";
+    const starGoal = (isLevel4 || isUltimate) ? LEVEL4_STAR_GOAL : isLevel3 ? LEVEL3_STAR_GOAL : isLevel2 ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
     const isWin = victory || lockedStars >= starGoal;
 
     let rank = "Apprentice";
@@ -377,7 +392,9 @@
       : `Keep practicing — align the brass rings and lock ${starGoal} stars.`;
     if (isWin) {
       rank = acc >= 85 ? "★★★ Grand Astronomer" : "★★☆ Astrolabe Tuner";
-      sub = isLevel4
+      sub = isUltimate
+        ? `Ultimate Precision Complete! Finished with ${Math.ceil(levelTimer)}s left.`
+        : isLevel4
         ? `Level 4 Complete! Grand Observatory mastered with ${Math.ceil(levelTimer)}s left.`
         : isLevel3
         ? `Level 3 Complete! Interconnected constellation solved with ${Math.ceil(levelTimer)}s left.`
@@ -395,7 +412,7 @@
     const badgeEl = document.getElementById("resultBadge");
     if (badgeEl) {
       badgeEl.textContent = isWin
-        ? (isLevel4 ? "LEVEL 4 GRAND VICTORY" : isLevel3 ? "LEVEL 3 GRAND VICTORY" : isLevel2 ? "LEVEL 2 VICTORY" : "LEVEL 1 VICTORY")
+        ? (isUltimate ? "ULTIMATE PRECISION VICTORY" : isLevel4 ? "LEVEL 4 GRAND VICTORY" : isLevel3 ? "LEVEL 3 GRAND VICTORY" : isLevel2 ? "LEVEL 2 VICTORY" : "LEVEL 1 VICTORY")
         : (reason === "timeout" ? "TIME UP" : "SESSION COMPLETE");
     }
     document.getElementById("rankTitle").textContent = rank;
@@ -1440,6 +1457,9 @@
     const bonus = ringAlignment >= 85 ? 500 : 250;
     if (mode === "playing") {
       score += bonus;
+      if (activeSongKey === "ultimate" && ringAlignment >= 85) {
+        levelTimer += 2;
+      }
       updateHud();
     }
 
@@ -1671,7 +1691,7 @@
       if (barrier.xNorm > 0.92) { barrier.xNorm = 0.92; barrier.dir = -1; }
       if (barrier.xNorm < 0.08) { barrier.xNorm = 0.08; barrier.dir = 1; }
 
-      if (activeSongKey === "morning" || activeSongKey === "master" || activeSongKey === "grand") {
+      if (activeSongKey === "morning" || activeSongKey === "master" || activeSongKey === "grand" || activeSongKey === "ultimate") {
         levelTimer = Math.max(0, levelTimer - dt);
         if (levelTimer <= 0) {
           finishSong(false, "timeout");
