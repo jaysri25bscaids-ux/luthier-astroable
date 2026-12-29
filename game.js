@@ -143,6 +143,8 @@
   const LEVEL_STAR_GOAL = 5;
   const LEVEL2_STAR_GOAL = 8;
   const LEVEL2_TIME_LIMIT = 60; // seconds
+  const LEVEL3_STAR_GOAL = 10;
+  const LEVEL3_TIME_LIMIT = 90; // seconds
   let levelTimer = 0;
   let stars = [];
   let lockedStars = 0;
@@ -290,7 +292,7 @@
     goodCount = 0;
     missCount = 0;
     lockedStars = 0;
-    levelTimer = songKey === "morning" ? LEVEL2_TIME_LIMIT : 0;
+    levelTimer = songKey === "morning" ? LEVEL2_TIME_LIMIT : songKey === "master" ? LEVEL3_TIME_LIMIT : 0;
     initStars();
     particles = [];
     popups = [];
@@ -339,7 +341,8 @@
     const total = Math.max(1, perfectCount + goodCount + missCount);
     const acc = Math.round(((perfectCount + goodCount * 0.65) / total) * 100);
     const isLevel2 = activeSongKey === "morning";
-    const starGoal = isLevel2 ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
+    const isLevel3 = activeSongKey === "master";
+    const starGoal = isLevel3 ? LEVEL3_STAR_GOAL : isLevel2 ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
     const isWin = victory || lockedStars >= starGoal;
 
     let rank = "Apprentice";
@@ -348,7 +351,9 @@
       : `Keep practicing — align the brass rings and lock ${starGoal} stars.`;
     if (isWin) {
       rank = acc >= 85 ? "★★★ Master Luthier" : "★★☆ Astrolabe Tuner";
-      sub = isLevel2
+      sub = isLevel3
+        ? `Level 3 Complete! Interconnected constellation solved with ${Math.ceil(levelTimer)}s left.`
+        : isLevel2
         ? `Level 2 Complete! All ${starGoal} stars locked with ${Math.ceil(levelTimer)}s left.`
         : `Level 1 Complete! All ${starGoal} star targets triangulated.`;
     } else if (acc >= 90) {
@@ -362,7 +367,7 @@
     const badgeEl = document.getElementById("resultBadge");
     if (badgeEl) {
       badgeEl.textContent = isWin
-        ? (isLevel2 ? "LEVEL 2 VICTORY" : "LEVEL 1 VICTORY")
+        ? (isLevel3 ? "LEVEL 3 GRAND VICTORY" : isLevel2 ? "LEVEL 2 VICTORY" : "LEVEL 1 VICTORY")
         : (reason === "timeout" ? "TIME UP" : "SESSION COMPLETE");
     }
     document.getElementById("rankTitle").textContent = rank;
@@ -1355,8 +1360,8 @@
     ctx.textBaseline = "middle";
     ctx.fillStyle = ringAlignment >= 92 ? "#ffe69e" : "#e8caa0";
     const activeName = altitudeRings[activeRingIdx].name;
-    const goal = activeSongKey === "morning" ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
-    const timerTxt = (mode === "playing" && activeSongKey === "morning") ? `  |  ⏱ ${Math.ceil(levelTimer)}s` : "";
+    const goal = activeSongKey === "master" ? LEVEL3_STAR_GOAL : activeSongKey === "morning" ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
+    const timerTxt = (mode === "playing" && (activeSongKey === "morning" || activeSongKey === "master")) ? `  |  ⏱ ${Math.ceil(levelTimer)}s` : "";
     const starHud = mode === "playing" ? `  |  ★ ${lockedStars}/${goal}${timerTxt}` : "";
     ctx.fillText(`${activeName} · ${ringAlignment}%${starHud}  |  Q/E · SPACE · T`, centerX, pillY);
     ctx.restore();
@@ -1393,9 +1398,9 @@
       st.ny = Math.max(0.12, Math.min(0.36, st.ny + (Math.random() - 0.5) * 0.08));
     }
 
-    // Completing the Level 1 or Level 2 star goal triggers the Victory screen
-    const goal = activeSongKey === "morning" ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
-    if (mode === "playing" && (activeSongKey === "waltz" || activeSongKey === "morning") && lockedStars >= goal) {
+    // Completing the Level 1, 2, or 3 star goal triggers the Victory screen
+    const goal = activeSongKey === "master" ? LEVEL3_STAR_GOAL : activeSongKey === "morning" ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
+    if (mode === "playing" && lockedStars >= goal) {
       setTimeout(() => {
         if (mode === "playing") finishSong(true);
       }, 650);
@@ -1517,7 +1522,7 @@
       }
     }
     if (mode === "playing") {
-      if (activeSongKey === "morning") {
+      if (activeSongKey === "morning" || activeSongKey === "master") {
         levelTimer = Math.max(0, levelTimer - dt);
         if (levelTimer <= 0) {
           finishSong(false, "timeout");
