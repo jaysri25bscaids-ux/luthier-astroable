@@ -111,6 +111,9 @@ class WorkshopBackground {
     // 6. Hanging acoustic guitar & soundboard template on the right
     this.drawHangingInstruments(ctx, w, h, benchY);
 
+    // 6b. Advanced acoustic wall details: resonator pipes & X-braced soundboard mold
+    this.drawAcousticWallDetails(ctx, w, h, benchY);
+
     // 7. Heavy foreground maple/walnut workbench
     this.drawWorkbench(ctx, w, h, benchY);
 
@@ -477,6 +480,59 @@ class WorkshopBackground {
       ctx.stroke();
       ctx.restore();
     });
+  }
+
+  drawAcousticWallDetails(ctx, w, h, benchY) {
+    if (w < 680) return;
+
+    // Brass acoustic resonator pipe rack (upper center-right wall)
+    const rx = w * 0.64;
+    const ry = h * 0.14;
+    ctx.save();
+    // Wooden mounting bar
+    ctx.fillStyle = "#3f2616";
+    ctx.fillRect(rx - 6, ry - 4, 88, 10);
+    // 5 graduated brass acoustic resonator tubes
+    for (let i = 0; i < 5; i++) {
+      const tx = rx + i * 16;
+      const th = 38 + i * 12;
+      const tg = ctx.createLinearGradient(tx, ry, tx + 10, ry);
+      tg.addColorStop(0, "#7c531b");
+      tg.addColorStop(0.45, "#f0c975");
+      tg.addColorStop(1, "#5c3b12");
+      ctx.fillStyle = tg;
+      ctx.fillRect(tx, ry + 6, 10, th);
+    }
+
+    // Hanging spruce soundboard mold with scalloped X-bracing
+    const mx = w * 0.245;
+    const my = benchY * 0.68;
+    ctx.translate(mx, my);
+    ctx.fillStyle = "#cfa56b";
+    ctx.strokeStyle = "#4d2c18";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, -14, 24, 22, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 18, 31, 28, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Soundhole cutout
+    ctx.fillStyle = "#2b190d";
+    ctx.beginPath();
+    ctx.arc(0, -4, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Internal X-bracing struts
+    ctx.strokeStyle = "#f2dfb8";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-20, 4);
+    ctx.lineTo(20, 32);
+    ctx.moveTo(20, 4);
+    ctx.lineTo(-20, 32);
+    ctx.stroke();
+    ctx.restore();
   }
 
   drawAstrolabeStations(ctx, w, h, benchY) {
