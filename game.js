@@ -120,6 +120,15 @@
   let isPointerDown = false;
   let lastHoveredString = -1;
 
+  // Player animation state (P1: Luthier / A S D, P2: Apprentice / J K L)
+  let playerPulse = [0, 0];
+  let playerScore = [0, 0];
+
+  // Realistic brass astrolabe soundbars state
+  const BAR_COUNT = 24;
+  let soundbarLevels = new Float32Array(BAR_COUNT);
+  let soundbarPeaks = new Float32Array(BAR_COUNT);
+
   // Layout cache
   let layout = {};
 
@@ -233,6 +242,8 @@
     popups = [];
     stringVib = [0, 0, 0, 0, 0, 0];
     stringFlash = [0, 0, 0, 0, 0, 0];
+    playerPulse = [0, 0];
+    playerScore = [0, 0];
 
     songStartTime = performance.now() / 1000;
     mode = "playing";
@@ -327,6 +338,8 @@
 
     stringVib[stringIndex] = 1.0;
     stringFlash[stringIndex] = 1.0;
+    const pIdx = stringIndex < 3 ? 0 : 1;
+    playerPulse[pIdx] = 1.0;
     const x = layout.stringStrikeXs[stringIndex];
     const y = layout.strikeY;
 
@@ -364,11 +377,13 @@
       if (bestDiff <= perfectWindow) {
         perfectCount += 1;
         score += 300 * mult;
+        playerScore[pIdx] += 300 * mult;
         spawnParticles(x, y, "#ffe08c", 18);
         spawnPopup(x, y - 34, "PERFECT", "#ffe394");
       } else {
         goodCount += 1;
         score += 150 * mult;
+        playerScore[pIdx] += 150 * mult;
         spawnParticles(x, y, "#d9a252", 11);
         spawnPopup(x, y - 34, "GOOD", "#f0be6f");
       }
@@ -707,6 +722,292 @@
     }
   }
 
+  function updateSoundbars(dt) {
+    const spec = audio.getSpectrumLevels(BAR_COUNT);
+    for (let i = 0; i < BAR_COUNT; i++) {
+      // Blend live Web Audio spectrum with physical string vibration energy
+      const sIdx = Math.min(5, Math.floor((i / BAR_COUNT) * 6));
+      const vibEnergy = stringVib[sIdx] * (0.65 + 0.35 * Math.sin(i * 1.7 + performance.now() * 0.015));
+      const target = Math.min(1, Math.max(spec[i] * 1.15, vibEnergy * 0.92));
+
+      if (target > soundbarLevels[i]) {
+        soundbarLevels[i] += (target - soundbarLevels[i]) * Math.min(1, dt * 18);
+      } else {
+        soundbarLevels[i] = Math.max(0, soundbarLevels[i] - dt * 1.65);
+      }
+
+      if (soundbarLevels[i] > soundbarPeaks[i]) {
+        soundbarPeaks[i] = soundbarLevels[i];
+      } else {
+        soundbarPeaks[i] = Math.max(0, soundbarPeaks[i] - dt * 0.48);
+      }
+    }
+  }
+
+  function drawPlayers(timeSec) {
+    const { benchY } = layout;
+    const isNarrow = width < 680;
+    if (isNarrow) return;
+
+    const specs = [
+      {
+        idx: 0,
+        x: Math.max(76, width * 0.13),
+        flip: 1,
+        name: "P1 · LUTHIER",
+        keys: "A  S  D",
+        shirt: "#d8c4a3",
+        apron: "#6a3c22",
+        hair: "#3c2618",
+      },
+      {
+        idx: 1,
+        x: Math.min(width - 76, width * 0.87),
+        flip: -1,
+        name: "P2 · APPRENTICE",
+        keys: "J  K  L",
+        shirt: "#b9c3b2",
+        apron: "#4d2f1e",
+        hair: "#241913",
+      },
+    ];
+
+    for (const p of specs) {
+      const pulse = playerPulse[p.idx];
+      const breathe = Math.sin(timeSec * 2.1 + p.idx * 1.7) * 3;
+      const lean = pulse * 6 * p.flip;
+      const y = benchY + 6 + breathe;
+
+      ctx.save();
+      ctx.translate(p.x + lean, y);
+
+      // Soft warm shadow behind player
+      ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 46, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Shoulders / torso
+      ctx.fillStyle = p.shirt;
+      ctx.beginPath();
+      ctx.roundRect(-36, -68, 72, 74, [24, 24, 8, 8]);
+      ctx.fill();
+
+      // Leather luthier apron
+      ctx.fillStyle = p.apron;
+      ctx.beginPath();
+      ctx.roundRect(-24, -56, 48, 62, 6);
+      ctx.fill();
+      ctx.strokeStyle = "#c9964e";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-18, -56);
+      ctx.lineTo(-14, -70);
+      ctx.moveTo(18, -56);
+      ctx.lineTo(14, -70);
+      ctx.stroke();
+
+      // Plucking forearm animated on hit
+      const armLift = pulse * 14;
+      ctx.strokeStyle = p.shirt;
+      ctx.lineWidth = 14;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(28 * p.flip, -42);
+      ctx.lineTo((52 + pulse * 10) * p.flip, -16 - armLift);
+      ctx.stroke();
+
+      // Hand
+      ctx.fillStyle = "#dfb088";
+      ctx.beginPath();
+      ctx.arc((56 + pulse * 10) * p.flip, -15 - armLift, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Head
+      ctx.fillStyle = "#e0b38a";
+      ctx.beginPath();
+      ctx.arc(0, -96 - pulse * 3, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hair cap
+      ctx.fillStyle = p.hair;
+      ctx.beginPath();
+      ctx.arc(0, -101 - pulse * 3, 22.5, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      // Active golden aura ring when player hits a note
+      if (pulse > 0.08) {
+        ctx.strokeStyle = `rgba(247, 200, 108, ${(pulse * 0.65).toFixed(3)})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, -96 - pulse * 3, 26 + pulse * 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Brass nameplate badge below player
+      ctx.fillStyle = "rgba(26, 15, 9, 0.86)";
+      ctx.strokeStyle = pulse > 0.2 ? "#f6c96c" : "rgba(218, 171, 102, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-62, 16, 124, 34, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#f7dfab";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(p.name, 0, 29);
+      ctx.fillStyle = "#d9b77a";
+      ctx.font = "bold 11px Georgia, serif";
+      ctx.fillText(mode === "playing" ? `${p.keys} · ${playerScore[p.idx]}` : p.keys, 0, 43);
+
+      ctx.restore();
+    }
+  }
+
+  function drawBrassAstrolabeSoundbars() {
+    const { centerX, strikeY, benchY } = layout;
+    const holeR = Math.min(68, width * 0.068);
+
+    // 1. Astrolabe Radial Brass Soundbars around the soundhole rosette
+    ctx.save();
+    ctx.translate(centerX, strikeY);
+
+    // Outer engraved brass astrolabe ring
+    const ringR = holeR + 24;
+    const ringGrad = ctx.createLinearGradient(-ringR, -ringR, ringR, ringR);
+    ringGrad.addColorStop(0, "#7c531b");
+    ringGrad.addColorStop(0.35, "#f0c975");
+    ringGrad.addColorStop(0.65, "#b78132");
+    ringGrad.addColorStop(1, "#5c3b12");
+    ctx.strokeStyle = ringGrad;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Fine degree tick marks around astrolabe ring
+    ctx.strokeStyle = "rgba(255, 224, 152, 0.35)";
+    ctx.lineWidth = 1;
+    for (let d = 0; d < 36; d++) {
+      const a = (d / 36) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (ringR - 4), Math.sin(a) * (ringR - 4));
+      ctx.lineTo(Math.cos(a) * (ringR + 3), Math.sin(a) * (ringR + 3));
+      ctx.stroke();
+    }
+
+    // Radial brushed-brass soundbars (left & right astrolabe wings)
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const level = soundbarLevels[i];
+      const peak = soundbarPeaks[i];
+      const barLen = 6 + level * 32;
+      const peakLen = 6 + peak * 32;
+
+      // Upper semicircle arc framing the soundhole
+      const angle = Math.PI + (i / (BAR_COUNT - 1)) * Math.PI;
+      const inner = ringR + 5;
+      const outer = inner + barLen;
+
+      const x1 = Math.cos(angle) * inner;
+      const y1 = Math.sin(angle) * inner;
+      const x2 = Math.cos(angle) * outer;
+      const y2 = Math.sin(angle) * outer;
+
+      const bg = ctx.createLinearGradient(x1, y1, x2, y2);
+      bg.addColorStop(0, "#8f6222");
+      bg.addColorStop(0.55, "#f3c76e");
+      bg.addColorStop(1, "#fff0bd");
+      ctx.strokeStyle = bg;
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      // Peak-hold brass pin dot
+      if (peak > 0.08) {
+        ctx.fillStyle = "#ffe8a6";
+        ctx.beginPath();
+        ctx.arc(Math.cos(angle) * (inner + peakLen + 4), Math.sin(angle) * (inner + peakLen + 4), 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // 2. Twin Vertical Brushed-Brass Soundbar Towers on the workbench
+    if (width < 760) return;
+    const towerW = 86;
+    const towerH = Math.min(180, height - benchY + 52);
+    const towerY = benchY - 78;
+    const towers = [
+      { x: Math.max(158, width * 0.215), sliceStart: 0 },
+      { x: Math.min(width - 158 - towerW, width * 0.785 - towerW), sliceStart: 12 },
+    ];
+
+    for (const tw of towers) {
+      ctx.save();
+      // Heavy walnut & brass frame
+      ctx.fillStyle = "rgba(22, 12, 6, 0.88)";
+      ctx.beginPath();
+      ctx.roundRect(tw.x, towerY, towerW, towerH, 10);
+      ctx.fill();
+
+      const borderGrad = ctx.createLinearGradient(tw.x, towerY, tw.x + towerW, towerY + towerH);
+      borderGrad.addColorStop(0, "#f1c874");
+      borderGrad.addColorStop(0.5, "#9c6a27");
+      borderGrad.addColorStop(1, "#e6b860");
+      ctx.strokeStyle = borderGrad;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Corner brass rivets
+      ctx.fillStyle = "#f2c975";
+      [[6, 6], [towerW - 6, 6], [6, towerH - 6], [towerW - 6, towerH - 6]].forEach(([rx, ry]) => {
+        ctx.beginPath();
+        ctx.arc(tw.x + rx, towerY + ry, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 6 vertical brass soundbars inside each tower
+      const barsPerTower = 6;
+      const padX = 11;
+      const gap = 4;
+      const barW = (towerW - padX * 2 - gap * (barsPerTower - 1)) / barsPerTower;
+      const maxH = towerH - 28;
+
+      for (let i = 0; i < barsPerTower; i++) {
+        const idx = tw.sliceStart + i * 2;
+        const lv = soundbarLevels[idx] || 0;
+        const pk = soundbarPeaks[idx] || 0;
+        const bx = tw.x + padX + i * (barW + gap);
+        const byBase = towerY + towerH - 12;
+
+        // Slotted dark backing track
+        ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+        ctx.fillRect(bx, byBase - maxH, barW, maxH);
+
+        // Brushed-brass active bar
+        const bh = Math.max(4, lv * maxH);
+        const barGrad = ctx.createLinearGradient(bx, byBase - bh, bx + barW, byBase);
+        barGrad.addColorStop(0, "#fff0bd");
+        barGrad.addColorStop(0.35, "#f0bf62");
+        barGrad.addColorStop(1, "#8d5d1e");
+        ctx.fillStyle = barGrad;
+        ctx.fillRect(bx, byBase - bh, barW, bh);
+
+        // Glowing peak-hold brass cap
+        if (pk > 0.05) {
+          const py = byBase - pk * maxH;
+          ctx.fillStyle = "#ffe69c";
+          ctx.fillRect(bx, py - 2.5, barW, 2.5);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
   // Main animation loop
   let lastFrame = performance.now() / 1000;
   function frame() {
@@ -714,17 +1015,26 @@
     const dt = Math.min(0.05, Math.max(0.001, now - lastFrame));
     lastFrame = now;
 
-    // Decay string vibrations & flashes
+    // Decay string vibrations, flashes & player animations
     for (let i = 0; i < 6; i++) {
       stringVib[i] = Math.max(0, stringVib[i] - dt * 1.45);
       stringFlash[i] = Math.max(0, stringFlash[i] - dt * 2.8);
     }
+    playerPulse[0] = Math.max(0, playerPulse[0] - dt * 3.0);
+    playerPulse[1] = Math.max(0, playerPulse[1] - dt * 3.0);
+    updateSoundbars(dt);
 
     // 1. Render realistic acoustic workshop background
     workshop.render(ctx, width, height, now);
 
-    // 2. Render close-up acoustic guitar & strings
+    // 2. Render Luthier (P1) & Apprentice (P2) players at the bench
+    drawPlayers(now);
+
+    // 3. Render close-up acoustic guitar & strings
     drawGuitarInstrument(now);
+
+    // 4. Render realistic brushed-brass astrolabe soundbars
+    drawBrassAstrolabeSoundbars();
 
     // 3. Active rhythm game logic & notes
     if (mode === "playing") {

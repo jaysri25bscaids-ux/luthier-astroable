@@ -19,6 +19,12 @@ class AcousticAudio {
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.muted ? 0 : 0.78;
 
+      // Analyser for real-time brass astrolabe soundbars
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 128;
+      this.analyser.smoothingTimeConstant = 0.78;
+      this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+
       // Subtle warm compression to prevent clipping on rich strums
       const comp = this.ctx.createDynamicsCompressor();
       comp.threshold.value = -16;
@@ -54,7 +60,8 @@ class AcousticAudio {
       dryGain.connect(comp);
       reverbGain.connect(comp);
       comp.connect(this.masterGain);
-      this.masterGain.connect(this.ctx.destination);
+      this.masterGain.connect(this.analyser);
+      this.analyser.connect(this.ctx.destination);
     }
 
     if (this.ctx.state === "suspended") {
@@ -167,6 +174,18 @@ class AcousticAudio {
     gain.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + 0.12);
+  }
+
+  getSpectrumLevels(barCount = 24) {
+    const out = new Float32Array(barCount);
+    if (!this.analyser || !this.freqData || this.muted) return out;
+    this.analyser.getByteFrequencyData(this.freqData);
+    const usable = Math.min(this.freqData.length, 48);
+    for (let i = 0; i < barCount; i++) {
+      const idx = Math.floor((i / barCount) * usable);
+      out[i] = this.freqData[idx] / 255;
+    }
+    return out;
   }
 
   toggleMute() {
