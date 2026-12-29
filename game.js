@@ -754,6 +754,18 @@
       ctx.stroke();
 
       if (isDiss) {
+        // Animated disturbance ripple ring traveling down the over-tensioned string
+        const waveT = (timeSec * 1.4 + i * 0.37) % 1;
+        const wy = laneTop + (bridgeY - laneTop) * waveT;
+        const wx = topX + (strikeX - topX) * waveT;
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 110, 88, ${(1 - waveT) * 0.78})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(wx, wy, 6 + waveT * 14, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
         ctx.fillStyle = "#ff8570";
         ctx.font = "bold 9px system-ui, sans-serif";
         ctx.textAlign = "center";
@@ -1516,6 +1528,10 @@
       if (nextDissonantSpawn <= 0) {
         const sIdx = Math.floor(Math.random() * 6);
         dissonantTimers[sIdx] = activeSongKey === "morning" ? 3.8 : 3.2;
+        // Occasional dual-string tension surge in Level 2
+        if (activeSongKey === "morning" && Math.random() < 0.4) {
+          dissonantTimers[(sIdx + 2) % 6] = 3.2;
+        }
         nextDissonantSpawn = (activeSongKey === "morning" ? 3.5 : 4.8) + Math.random() * 2.2;
       }
     }
