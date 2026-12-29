@@ -555,7 +555,16 @@
     }
     if (k === "t" && mode !== "title") {
       e.preventDefault();
-      attemptTriangulation();
+      if (e.shiftKey) {
+        attemptSimultaneousTriangulation();
+      } else {
+        attemptTriangulation();
+      }
+      return;
+    }
+    if (k === "m" && mode !== "title") {
+      e.preventDefault();
+      attemptSimultaneousTriangulation();
       return;
     }
     if (e.repeat) return;
@@ -1427,6 +1436,41 @@
     }
 
     // Completing the Level 1, 2, or 3 star goal triggers the Victory screen
+    const goal = activeSongKey === "master" ? LEVEL3_STAR_GOAL : activeSongKey === "morning" ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
+    if (mode === "playing" && lockedStars >= goal) {
+      setTimeout(() => {
+        if (mode === "playing") finishSong(true);
+      }, 650);
+    }
+  }
+
+  function attemptSimultaneousTriangulation() {
+    if (stars.length === 0) initStars();
+    const count = stars.length;
+    const perStar = ringAlignment >= 85 ? 450 : 220;
+    const totalBonus = count * perStar;
+
+    lockedStars += count;
+    triangulateFlash = 1.25;
+    if (mode === "playing") {
+      score += totalBonus;
+      updateHud();
+    }
+
+    // Play a resonant acoustic triad chord
+    audio.pluck(0, 0.72, 0);
+    audio.pluck(2, 0.75, 0);
+    audio.pluck(4, 0.78, 0);
+    audio.pluck(5, 0.85, 12);
+
+    stars.forEach((s) => {
+      spawnParticles(s.nx * width, s.ny * height, "#fff0a8", 12);
+    });
+    spawnPopup(layout.centerX, height * 0.22, `MULTI-LOCK ×${count} +${totalBonus}`, "#ffe89e");
+
+    // Respawn fresh repositioned star constellation
+    initStars();
+
     const goal = activeSongKey === "master" ? LEVEL3_STAR_GOAL : activeSongKey === "morning" ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
     if (mode === "playing" && lockedStars >= goal) {
       setTimeout(() => {
