@@ -151,6 +151,10 @@
   let heldTemp = 0; // -1 cooler ([ / -), +1 warmer (] / +)
   let thermalScale = 1.0; // smooth expansion/contraction factor around 1.0
 
+  // Dissonant string-tension obstacles (time remaining per string)
+  let dissonantTimers = [0, 0, 0, 0, 0, 0];
+  let nextDissonantSpawn = 4.5;
+
   function spawnStarTarget() {
     stars.push({
       nx: 0.24 + Math.random() * 0.52, // normalized X across upper workshop sky
@@ -281,6 +285,8 @@
     popups = [];
     stringVib = [0, 0, 0, 0, 0, 0];
     stringFlash = [0, 0, 0, 0, 0, 0];
+    dissonantTimers = [0, 0, 0, 0, 0, 0];
+    nextDissonantSpawn = 4.5;
     playerPulse = [0, 0];
     playerScore = [0, 0];
 
@@ -393,6 +399,19 @@
     }
 
     if (mode !== "playing") return;
+
+    // Dissonant string-tension obstacle penalty
+    if (dissonantTimers[stringIndex] > 0) {
+      dissonantTimers[stringIndex] = 0;
+      audio.playMissThud();
+      combo = 0;
+      missCount += 1;
+      score = Math.max(0, score - 150);
+      spawnParticles(x, y, "#e05a47", 16);
+      spawnPopup(x, y - 36, "DISSONANT! -150", "#ff7a66");
+      updateHud();
+      return;
+    }
 
     const songTime = performance.now() / 1000 - songStartTime;
     const perfectWindow = 0.135;
@@ -702,14 +721,23 @@
         ctx.restore();
       }
 
-      // Main metallic string
-      ctx.strokeStyle = sInfo.color;
-      ctx.lineWidth = sInfo.thickness;
+      // Main metallic string (crimson/amber warning if dissonant tension obstacle)
+      const isDiss = dissonantTimers[i] > 0;
+      ctx.strokeStyle = isDiss ? "#ff6854" : sInfo.color;
+      ctx.lineWidth = isDiss ? sInfo.thickness + 1.8 : sInfo.thickness;
       ctx.beginPath();
       ctx.moveTo(topX, laneTop);
-      const amp = Math.sin(timeSec * 72 + i * 2.1) * vib * 7.5;
+      const dissJagged = isDiss ? Math.sin(timeSec * 52 + i * 3) * 5.5 : 0;
+      const amp = Math.sin(timeSec * 72 + i * 2.1) * vib * 7.5 + dissJagged;
       ctx.quadraticCurveTo((topX + strikeX) * 0.5 + amp, (laneTop + bridgeY) * 0.5, strikeX, bridgeY);
       ctx.stroke();
+
+      if (isDiss) {
+        ctx.fillStyle = "#ff8570";
+        ctx.font = "bold 9px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("TENSION!", strikeX, strikeY - 22);
+      }
 
       // Bridge pin
       ctx.fillStyle = "#f5e8ce";
@@ -1413,10 +1441,23 @@
     const dt = Math.min(0.05, Math.max(0.001, now - lastFrame));
     lastFrame = now;
 
-    // Decay string vibrations, flashes & player animations
+    // Decay string vibrations, flashes, player animations & dissonant tension obstacles
     for (let i = 0; i < 6; i++) {
       stringVib[i] = Math.max(0, stringVib[i] - dt * 1.45);
       stringFlash[i] = Math.max(0, stringFlash[i] - dt * 2.8);
+      if (dissonantTimers[i] > 0) {
+        // Cooling with [ / - speeds up releasing dissonant string tension
+        const coolBoost = heldTemp < 0 ? 2.4 : 1.0;
+        dissonantTimers[i] = Math.max(0, dissonantTimers[i] - dt * coolBoost);
+      }
+    }
+    if (mode === "playing") {
+      nextDissonantSpawn -= dt;
+      if (nextDissonantSpawn <= 0) {
+        const sIdx = Math.floor(Math.random() * 6);
+        dissonantTimers[sIdx] = 3.2;
+        nextDissonantSpawn = 4.8 + Math.random() * 2.6;
+      }
     }
     playerPulse[0] = Math.max(0, playerPulse[0] - dt * 3.0);
     playerPulse[1] = Math.max(0, playerPulse[1] - dt * 3.0);
