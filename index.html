@@ -50,17 +50,17 @@
     <!-- Title / Start Overlay -->
     <section id="titleOverlay" class="overlay">
       <div class="card">
-        <div class="badge">ACOUSTIC WORKSHOP</div>
+        <div class="badge">LEVEL 1 · ACOUSTIC ASTROLABE</div>
         <h1>Luthier's Bench</h1>
         <p class="subtitle">
-          Voice a handcrafted spruce guitar inside a sunlit workshop.
-          Pluck each string as the amber tone rings cross the brass rosette.
+          <strong>Level 1 Objective:</strong> Voice the guitar strings, align the rotating brass altitude rings,
+          and triangulate <strong>5 Star Targets</strong> to complete Level 1.
         </p>
 
         <div class="mode-grid">
           <button class="mode-btn" data-mode="waltz">
-            <span class="mode-name">Spruce Waltz</span>
-            <span class="mode-meta">Relaxed · 88 BPM</span>
+            <span class="mode-name">Level 1: Spruce Waltz</span>
+            <span class="mode-meta">5 Stars · 88 BPM</span>
           </button>
           <button class="mode-btn" data-mode="morning">
             <span class="mode-name">Cedar Morning</span>
@@ -77,20 +77,19 @@
         </div>
 
         <div class="key-hints">
-          <span><kbd>A</kbd> E2</span>
-          <span><kbd>S</kbd> A2</span>
-          <span><kbd>D</kbd> D3</span>
-          <span><kbd>J</kbd> G3</span>
-          <span><kbd>K</kbd> B3</span>
-          <span><kbd>L</kbd> E4</span>
+          <span><kbd>A S D</kbd> P1</span>
+          <span><kbd>J K L</kbd> P2</span>
+          <span><kbd>Q / E</kbd> Rotate</span>
+          <span><kbd>Space</kbd> Align</span>
+          <span><kbd>T</kbd> Lock Star</span>
         </div>
       </div>
     </section>
 
-    <!-- Results Overlay -->
+    <!-- Results / Victory Overlay -->
     <section id="resultsOverlay" class="overlay hidden">
       <div class="card">
-        <div class="badge">SESSION COMPLETE</div>
+        <div id="resultBadge" class="badge">LEVEL 1 VICTORY</div>
         <h2 id="rankTitle">Master Luthier</h2>
         <p id="resultSubtitle" class="subtitle">Warm resonance fills the workshop.</p>
 
@@ -100,8 +99,8 @@
             <span id="finalScore" class="stat-num">0</span>
           </div>
           <div class="stat-box">
-            <span class="hud-label">BEST STREAK</span>
-            <span id="finalCombo" class="stat-num">0×</span>
+            <span class="hud-label">STARS</span>
+            <span id="finalStars" class="stat-num">0/5</span>
           </div>
           <div class="stat-box">
             <span class="hud-label">ACCURACY</span>

@@ -140,6 +140,7 @@
   let ringAlignment = 0;
 
   // Star targets & basic triangulation mechanics
+  const LEVEL_STAR_GOAL = 5;
   let stars = [];
   let lockedStars = 0;
   let triangulateFlash = 0;
@@ -269,6 +270,8 @@
     perfectCount = 0;
     goodCount = 0;
     missCount = 0;
+    lockedStars = 0;
+    initStars();
     particles = [];
     popups = [];
     stringVib = [0, 0, 0, 0, 0, 0];
@@ -306,31 +309,35 @@
     titleOverlay.classList.remove("hidden");
   }
 
-  function finishSong() {
+  function finishSong(victory = false) {
     mode = "results";
     hud.classList.add("hidden");
     resultsOverlay.classList.remove("hidden");
 
     const total = Math.max(1, perfectCount + goodCount + missCount);
     const acc = Math.round(((perfectCount + goodCount * 0.65) / total) * 100);
+    const isLevel1Win = victory || lockedStars >= LEVEL_STAR_GOAL;
 
     let rank = "Apprentice";
-    let sub = "Keep practicing — the spruce is waking up.";
-    if (acc >= 94) {
-      rank = "Master Luthier";
+    let sub = "Keep practicing — align the brass rings and lock 5 stars.";
+    if (isLevel1Win) {
+      rank = acc >= 85 ? "★★★ Master Luthier" : "★★☆ Astrolabe Tuner";
+      sub = `Level 1 Complete! All ${LEVEL_STAR_GOAL} star targets triangulated.`;
+    } else if (acc >= 90) {
+      rank = "★★★ Master Luthier";
       sub = "Pure, singing resonance fills the sunlit workshop.";
-    } else if (acc >= 80) {
-      rank = "Journeyman";
+    } else if (acc >= 75) {
+      rank = "★★☆ Journeyman";
       sub = "Warm tone and steady hands across every string.";
-    } else if (acc >= 60) {
-      rank = "Bench Craftsman";
-      sub = "Good feel — tighten your timing at the brass rosette.";
     }
 
+    const badgeEl = document.getElementById("resultBadge");
+    if (badgeEl) badgeEl.textContent = isLevel1Win ? "LEVEL 1 VICTORY" : "SESSION COMPLETE";
     document.getElementById("rankTitle").textContent = rank;
     document.getElementById("resultSubtitle").textContent = sub;
     document.getElementById("finalScore").textContent = score.toLocaleString();
-    document.getElementById("finalCombo").textContent = `${bestCombo}×`;
+    const starsEl = document.getElementById("finalStars");
+    if (starsEl) starsEl.textContent = `${lockedStars}/${LEVEL_STAR_GOAL}`;
     document.getElementById("finalAcc").textContent = `${acc}%`;
     document.getElementById("finalPerfect").textContent = `${perfectCount}/${total}`;
   }
@@ -1187,7 +1194,8 @@
     ctx.textBaseline = "middle";
     ctx.fillStyle = ringAlignment >= 92 ? "#ffe69e" : "#e8caa0";
     const activeName = altitudeRings[activeRingIdx].name;
-    ctx.fillText(`${activeName} · ${ringAlignment}% ALIGN  |  Q/E · TAB · SPACE`, centerX, pillY);
+    const starHud = mode === "playing" ? `  |  ★ ${lockedStars}/${LEVEL_STAR_GOAL}` : "";
+    ctx.fillText(`${activeName} · ${ringAlignment}%${starHud}  |  Q/E · SPACE · T`, centerX, pillY);
     ctx.restore();
   }
 
@@ -1215,6 +1223,13 @@
 
     stars.splice(idx, 1);
     spawnStarTarget();
+
+    // Completing the Level 1 star goal triggers the Victory screen
+    if (mode === "playing" && activeSongKey === "waltz" && lockedStars >= LEVEL_STAR_GOAL) {
+      setTimeout(() => {
+        if (mode === "playing") finishSong(true);
+      }, 650);
+    }
   }
 
   function drawStarTargetsAndTriangulation(timeSec) {
