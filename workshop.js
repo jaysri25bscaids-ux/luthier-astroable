@@ -750,6 +750,25 @@ class WorkshopBackground {
     ctx.fill();
     ctx.restore();
 
+    // Cinematic cool starlight / moonlight volumetric shafts from grand observatory dome
+    const domeCx = w * 0.5;
+    const domeTopY = h * 0.04;
+    const shimmer = 0.85 + Math.sin(timeSec * 0.7) * 0.15;
+    ctx.save();
+    const moonGrad = ctx.createLinearGradient(domeCx, domeTopY, domeCx, h * 0.78);
+    moonGrad.addColorStop(0, `rgba(170, 205, 255, ${(0.13 * shimmer).toFixed(3)})`);
+    moonGrad.addColorStop(0.45, `rgba(145, 185, 240, ${(0.055 * shimmer).toFixed(3)})`);
+    moonGrad.addColorStop(1, "rgba(120, 160, 220, 0)");
+    ctx.fillStyle = moonGrad;
+    ctx.beginPath();
+    ctx.moveTo(domeCx - Math.min(120, w * 0.12), domeTopY);
+    ctx.lineTo(domeCx + Math.min(120, w * 0.12), domeTopY);
+    ctx.lineTo(domeCx + Math.min(340, w * 0.32), h * 0.82);
+    ctx.lineTo(domeCx - Math.min(340, w * 0.32), h * 0.82);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
     // Gently swaying overhead brass pendant lamp
     const sway = Math.sin(timeSec * 0.55) * 4.5;
     const lx = w * 0.5 + sway;
