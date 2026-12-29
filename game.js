@@ -504,10 +504,11 @@
 
       if (bestDiff <= perfectWindow) {
         perfectCount += 1;
-        score += 300 * mult;
-        playerScore[pIdx] += 300 * mult;
+        const resBonus = ringAlignment >= 85 ? 100 : 0;
+        score += 300 * mult + resBonus;
+        playerScore[pIdx] += 300 * mult + resBonus;
         spawnParticles(x, y, "#ffe08c", 18);
-        spawnPopup(x, y - 34, "PERFECT", "#ffe394");
+        spawnPopup(x, y - 34, resBonus > 0 ? "RESONANT!" : "PERFECT", "#ffe394");
       } else {
         goodCount += 1;
         score += 150 * mult;
@@ -1636,13 +1637,15 @@
     lastFrame = now;
 
     // Decay string vibrations, flashes, player animations & dissonant tension obstacles
+    const heatTensionFactor = workshopTemp > 24 ? 0.65 : workshopTemp < 18 ? 1.8 : 1.0;
+    const resonanceCalmFactor = ringAlignment >= 85 ? 1.35 : 1.0;
     for (let i = 0; i < 6; i++) {
       stringVib[i] = Math.max(0, stringVib[i] - dt * 1.45);
       stringFlash[i] = Math.max(0, stringFlash[i] - dt * 2.8);
       if (dissonantTimers[i] > 0) {
-        // Cooling with [ / - speeds up releasing dissonant string tension
+        // Cooling with [ / - and high ring resonance both release dissonant string tension faster
         const coolBoost = heldTemp < 0 ? 2.4 : 1.0;
-        dissonantTimers[i] = Math.max(0, dissonantTimers[i] - dt * coolBoost);
+        dissonantTimers[i] = Math.max(0, dissonantTimers[i] - dt * coolBoost * heatTensionFactor * resonanceCalmFactor);
       }
     }
     if (mode === "playing") {
