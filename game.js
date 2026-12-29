@@ -1435,10 +1435,10 @@
     ctx.textBaseline = "middle";
     ctx.fillStyle = ringAlignment >= 92 ? "#ffe69e" : "#e8caa0";
     const activeName = altitudeRings[activeRingIdx].name;
-    const goal = activeSongKey === "master" ? LEVEL3_STAR_GOAL : activeSongKey === "morning" ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
-    const timerTxt = (mode === "playing" && (activeSongKey === "morning" || activeSongKey === "master")) ? `  |  ⏱ ${Math.ceil(levelTimer)}s` : "";
+    const goal = (activeSongKey === "grand" || activeSongKey === "ultimate") ? LEVEL4_STAR_GOAL : activeSongKey === "master" ? LEVEL3_STAR_GOAL : activeSongKey === "morning" ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
+    const timerTxt = (mode === "playing" && activeSongKey !== "waltz") ? `  |  ⏱ ${Math.ceil(levelTimer)}s` : "";
     const starHud = mode === "playing" ? `  |  ★ ${lockedStars}/${goal}${timerTxt}` : "";
-    ctx.fillText(`${activeName} · ${ringAlignment}%${starHud}  |  Q/E · SPACE · T`, centerX, pillY);
+    ctx.fillText(`${activeName} · ${ringAlignment}%${starHud}  |  Q/E · SPACE · T · M`, centerX, pillY);
     ctx.restore();
   }
 
