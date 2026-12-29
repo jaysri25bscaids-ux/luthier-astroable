@@ -141,6 +141,9 @@
 
   // Star targets & basic triangulation mechanics
   const LEVEL_STAR_GOAL = 5;
+  const LEVEL2_STAR_GOAL = 8;
+  const LEVEL2_TIME_LIMIT = 60; // seconds
+  let levelTimer = 0;
   let stars = [];
   let lockedStars = 0;
   let triangulateFlash = 0;
@@ -280,6 +283,7 @@
     goodCount = 0;
     missCount = 0;
     lockedStars = 0;
+    levelTimer = songKey === "morning" ? LEVEL2_TIME_LIMIT : 0;
     initStars();
     particles = [];
     popups = [];
@@ -320,20 +324,26 @@
     titleOverlay.classList.remove("hidden");
   }
 
-  function finishSong(victory = false) {
+  function finishSong(victory = false, reason = "") {
     mode = "results";
     hud.classList.add("hidden");
     resultsOverlay.classList.remove("hidden");
 
     const total = Math.max(1, perfectCount + goodCount + missCount);
     const acc = Math.round(((perfectCount + goodCount * 0.65) / total) * 100);
-    const isLevel1Win = victory || lockedStars >= LEVEL_STAR_GOAL;
+    const isLevel2 = activeSongKey === "morning";
+    const starGoal = isLevel2 ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
+    const isWin = victory || lockedStars >= starGoal;
 
     let rank = "Apprentice";
-    let sub = "Keep practicing — align the brass rings and lock 5 stars.";
-    if (isLevel1Win) {
+    let sub = reason === "timeout"
+      ? "Time expired before all star targets were locked."
+      : `Keep practicing — align the brass rings and lock ${starGoal} stars.`;
+    if (isWin) {
       rank = acc >= 85 ? "★★★ Master Luthier" : "★★☆ Astrolabe Tuner";
-      sub = `Level 1 Complete! All ${LEVEL_STAR_GOAL} star targets triangulated.`;
+      sub = isLevel2
+        ? `Level 2 Complete! All ${starGoal} stars locked with ${Math.ceil(levelTimer)}s left.`
+        : `Level 1 Complete! All ${starGoal} star targets triangulated.`;
     } else if (acc >= 90) {
       rank = "★★★ Master Luthier";
       sub = "Pure, singing resonance fills the sunlit workshop.";
@@ -343,12 +353,16 @@
     }
 
     const badgeEl = document.getElementById("resultBadge");
-    if (badgeEl) badgeEl.textContent = isLevel1Win ? "LEVEL 1 VICTORY" : "SESSION COMPLETE";
+    if (badgeEl) {
+      badgeEl.textContent = isWin
+        ? (isLevel2 ? "LEVEL 2 VICTORY" : "LEVEL 1 VICTORY")
+        : (reason === "timeout" ? "TIME UP" : "SESSION COMPLETE");
+    }
     document.getElementById("rankTitle").textContent = rank;
     document.getElementById("resultSubtitle").textContent = sub;
     document.getElementById("finalScore").textContent = score.toLocaleString();
     const starsEl = document.getElementById("finalStars");
-    if (starsEl) starsEl.textContent = `${lockedStars}/${LEVEL_STAR_GOAL}`;
+    if (starsEl) starsEl.textContent = `${lockedStars}/${starGoal}`;
     document.getElementById("finalAcc").textContent = `${acc}%`;
     document.getElementById("finalPerfect").textContent = `${perfectCount}/${total}`;
   }
@@ -1306,7 +1320,9 @@
     ctx.textBaseline = "middle";
     ctx.fillStyle = ringAlignment >= 92 ? "#ffe69e" : "#e8caa0";
     const activeName = altitudeRings[activeRingIdx].name;
-    const starHud = mode === "playing" ? `  |  ★ ${lockedStars}/${LEVEL_STAR_GOAL}` : "";
+    const goal = activeSongKey === "morning" ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
+    const timerTxt = (mode === "playing" && activeSongKey === "morning") ? `  |  ⏱ ${Math.ceil(levelTimer)}s` : "";
+    const starHud = mode === "playing" ? `  |  ★ ${lockedStars}/${goal}${timerTxt}` : "";
     ctx.fillText(`${activeName} · ${ringAlignment}%${starHud}  |  Q/E · SPACE · T`, centerX, pillY);
     ctx.restore();
   }
@@ -1342,8 +1358,9 @@
       st.ny = Math.max(0.12, Math.min(0.36, st.ny + (Math.random() - 0.5) * 0.08));
     }
 
-    // Completing the Level 1 star goal triggers the Victory screen
-    if (mode === "playing" && activeSongKey === "waltz" && lockedStars >= LEVEL_STAR_GOAL) {
+    // Completing the Level 1 or Level 2 star goal triggers the Victory screen
+    const goal = activeSongKey === "morning" ? LEVEL2_STAR_GOAL : LEVEL_STAR_GOAL;
+    if (mode === "playing" && (activeSongKey === "waltz" || activeSongKey === "morning") && lockedStars >= goal) {
       setTimeout(() => {
         if (mode === "playing") finishSong(true);
       }, 650);
@@ -1463,11 +1480,18 @@
       }
     }
     if (mode === "playing") {
+      if (activeSongKey === "morning") {
+        levelTimer = Math.max(0, levelTimer - dt);
+        if (levelTimer <= 0) {
+          finishSong(false, "timeout");
+          return;
+        }
+      }
       nextDissonantSpawn -= dt;
       if (nextDissonantSpawn <= 0) {
         const sIdx = Math.floor(Math.random() * 6);
-        dissonantTimers[sIdx] = 3.2;
-        nextDissonantSpawn = 4.8 + Math.random() * 2.6;
+        dissonantTimers[sIdx] = activeSongKey === "morning" ? 3.8 : 3.2;
+        nextDissonantSpawn = (activeSongKey === "morning" ? 3.5 : 4.8) + Math.random() * 2.2;
       }
     }
     playerPulse[0] = Math.max(0, playerPulse[0] - dt * 3.0);
